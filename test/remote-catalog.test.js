@@ -1,0 +1,20 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {searchCatalog,lookupCatalog,mapAnime,mapMovie,mapSeries} from '../lib/remote-catalog.js';
+import {mergeCatalog} from '../catalog.js';
+const movie={kind:'feature-movie',trackId:12,trackName:'Movie Title',releaseDate:'2020-03-01',trackViewUrl:'https://tv.apple.com/movie/title',previewUrl:'https://example.invalid/music-video'};
+const anime={mal_id:34,title:'Anime Title',rating:'PG-13',url:'https://myanimelist.net/anime/34',year:2024,images:{jpg:{image_url:'https://cdn.example.org/p.jpg'}}};
+const tv={id:56,name:'Series Title',url:'https://www.tvmaze.com/shows/56',premiered:'2022-01-01',summary:'<p>Test &amp; more</p>',officialSite:'https://example.org'};
+const mock=async url=>{const u=new URL(url);if(u.hostname==='itunes.apple.com')return Response.json({results:[movie]});if(u.hostname==='api.jikan.moe')return Response.json({data:u.pathname.endsWith('/34')?anime:[anime]});if(u.hostname==='api.tvmaze.com')return Response.json(u.pathname.endsWith('/56')?tv:[{show:tv}]);throw new Error('unexpected host')};
+test('all three providers return normalized catalog metadata without media sources',async()=>{const data=await searchCatalog({q:'title'},mock);assert.equal(data.results.length,3);assert.deepEqual(data.failed,[]);assert.deepEqual(data.results.map(x=>x.category),['Movies','Anime','TV Series']);assert.ok(data.results.every(x=>!x.source&&!x.previewUrl));assert.equal(data.results[2].synopsis,'Test & more');});
+test('one provider failure does not break other searches',async()=>{const data=await searchCatalog({q:'title'},u=>u.includes('jikan')?Promise.reject(Error()):mock(u));assert.equal(data.results.length,2);assert.deepEqual(data.failed,['Anime']);});
+test('categories and IDs are validated and lookup targets fixed provider URLs',async()=>{assert.equal((await searchCatalog({q:'title',category:'Movies'},mock)).results.length,1);await assert.rejects(searchCatalog({category:'invalid'},mock));await assert.rejects(lookupCatalog('https://example.org/',mock));assert.equal((await lookupCatalog('mal-34',mock)).title,'Anime Title');assert.equal((await lookupCatalog('tvmaze-56',mock)).id,'tvmaze-56');});
+test('unsafe and explicit payloads do not become playable sources',()=>{assert.equal(mapAnime({...anime,rating:'Rx - Hentai'}),null);assert.equal(mapMovie({...movie,kind:'song'}),null);const m=mapMovie({...movie,trackViewUrl:'javascript:alert(1)'});assert.equal(m.listing,undefined);assert.equal(mapSeries(tv).synopsis,'Test & more')});
+test('live metadata is merged without replacing a local playback source or unique ID',()=>{const local={id:'curated',title:'Movie Title',year:'2020',category:'Movies',source:{url:'https://authorized.example/video'}};const result=mergeCatalog([local],[mapMovie(movie)]);assert.equal(result.length,1);assert.equal(result[0].id,'curated');assert.equal(result[0].source.url,'https://authorized.example/video');assert.ok(result[0].listing)});
+test('Vercel handler returns valid GET responses and rejects invalid methods and input',async()=>{
+ const {default:handler}=await import('../api/catalog.js');
+ const invoke=async(method,path)=>{let code,body,headers={};const res={setHeader:(k,v)=>{headers[k]=v},status(n){code=n;return this},json(v){body=v;return this}};await handler({method,url:path},res);return {code,body,headers}};
+ const ok=await invoke('GET','/api/catalog?q=a');assert.equal(ok.code,200);assert.deepEqual(ok.body.results,[]);
+ assert.equal((await invoke('POST','/api/catalog')).code,405);
+ assert.equal((await invoke('GET','/api/catalog?category=invalid')).code,400);
+});

@@ -28,7 +28,7 @@ source: {
 
 Series may use an `episodes` array of objects containing `id`, `title`, and `source`. Direct files use the browser video player; approved embeds use a sandboxed iframe. The included public-domain silent film and serial sources are documented in the catalog. Modern examples are metadata-only until a licensed source is provided. Playback rights, availability, and embedding permissions must be independently verified before publication.
 
-**No credentials, private backend, or third-party streaming token is included.** Public catalog URLs are visible to visitors; never put private credentials into them. Local watchlists are stored only on the visitor's device.
+**No credentials or third-party streaming token is included.** Public catalog URLs are visible to visitors; never put private credentials into them. Local watchlists are stored only on the visitor's device.
 
 ## Files
 
@@ -40,3 +40,7 @@ Series may use an `episodes` array of objects containing `id`, `title`, and `sou
 - `test/catalog.test.js` — catalog regression tests
 
 The app does not distribute or reconstruct copyrighted audio or video. Use material you own, public-domain material, or appropriately authorized sources.
+
+## Live discovery and search
+
+The Vercel serverless route at `/api/catalog` searches the Apple movie catalog, Jikan (MyAnimeList), and TVmaze using public metadata endpoints. It also loads movie discovery, currently airing anime, and scheduled series for the initial shelves. No API keys are needed. Results are capped per provider, cached, and tolerate partial outages. TVmaze data is attributed under CC BY-SA. Apple playback previews and promotional artwork are not used; Apple catalog results link to their official listing. No unlicensed media URLs are added by search. Direct title and episode playback still uses the curated, authorized source fields in `catalog.js`. Set up additional licensed sources independently before enabling playback for newer titles.
