@@ -1,0 +1,10 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {titles,categories,featuredId,resolveTitle,resolveSource,findTitles,hasPlayback,safeHttps} from '../catalog.js';
+test('all catalog titles have unique IDs and valid categories',()=>{assert.equal(new Set(titles.map(t=>t.id)).size,titles.length);for(const t of titles){assert.ok(t.title);assert.ok(categories.includes(t.category));assert.ok(t.colors.length===2)}});
+test('guest catalog has all three categories and a playable feature',()=>{for(const c of categories)assert.ok(findTitles(titles,'',c).length);assert.ok(hasPlayback(resolveTitle(featuredId)));});
+test('search matches partial case-insensitive text and diacritics',()=>{assert.equal(findTitles(titles,'INCEP')[0].id,'inception');assert.equal(findTitles(titles,'taro')[0].id,'taro-train');assert.equal(findTitles(titles,'not present').length,0)});
+test('watchlist and category filters work independently',()=>{assert.deepEqual(findTitles(titles,'','My List',['inception']).map(t=>t.id),['inception']);assert.ok(findTitles(titles,'','Anime').every(t=>t.category==='Anime'))});
+test('unavailable sources remain unavailable',()=>{assert.equal(hasPlayback(resolveTitle('inception')),false);assert.equal(resolveSource(resolveTitle('inception')),null)});
+test('episodic content uses selection and defaults to episode one',()=>{const t=resolveTitle('les-vampires');assert.equal(resolveSource(t),t.episodes[0].source);assert.equal(resolveSource(t,'ep2'),t.episodes[1].source);assert.equal(resolveSource(t,'bogus'),t.episodes[0].source)});
+test('streams require safe HTTPS links without credentials',()=>{assert.equal(safeHttps('javascript:alert(1)'),null);assert.equal(safeHttps('http://example.com/video'),null);assert.equal(safeHttps('https://a:b@example.com/video'),null);assert.equal(safeHttps('https://example.com/video'),'https://example.com/video');});
