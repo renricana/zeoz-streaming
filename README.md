@@ -11,7 +11,7 @@ npm run check
 npm start
 ```
 
-Open http://localhost:3000. The static assets also work on a static hosting service; configure the root directory as the publish directory (no build command required). A static host is sufficient; the included Node server is for local development or basic hosting.
+Open http://localhost:3000. For Vercel, import this repository normally; the checked-in `vercel.json` runs `npm run build` and publishes the `dist` directory. For other static hosts use the same build command and output directory. The included Node server is for local development.
 
 ## Catalog and playback
 
